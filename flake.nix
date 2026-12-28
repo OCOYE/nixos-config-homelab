@@ -1,14 +1,17 @@
 {
-  description = "A very basic flake";
+  description = "Homelab NixOS";
 
   inputs = {
-    nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   };
 
   outputs = { self, nixpkgs }: {
-    packages.x86_64-linux = {
-      default = self.packages.x86_64-linux.hello;
-      hello = nixpkgs.legacyPackages.x86_64-linux.hello;
+    nixosConfigurations.homelab = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+
+      modules = [
+        ./configuration.nix
+      ];
     };
   };
 }
