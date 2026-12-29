@@ -1,1 +1,5 @@
-.env
+*keys.txt
+*.env
+result
+result-*
+

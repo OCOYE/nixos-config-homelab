@@ -4,7 +4,7 @@ let
   # Baixa o JSON oficial do Node Exporter Full (ID 1860, revisão 37) de forma reprodutível
   nodeExporterDashboard = pkgs.fetchurl {
     url = "https://grafana.com/api/dashboards/1860/revisions/37/download";
-    sha256 = sha256-1DE1aaanRHHeCOMWDGdOS1wBXxOF84UXAjJzT5Ek6mM=; # O Nix vai informar o hash exato na primeira tentativa
+    sha256 = "sha256-1DE1aaanRHHeCOMWDGdOS1wBXxOF84UXAjJzT5Ek6mM="; # O Nix vai informar o hash exato na primeira tentativa
   };
 in
 {
