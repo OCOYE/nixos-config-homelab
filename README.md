@@ -97,6 +97,12 @@ sudo nixos-rebuild switch --flake .
 
 ![Grafana Node Exporter Dashboard](./assets/grafana-dashboard.jpg)
 
+## Disaster Recovery
+
+See [DISASTER-RECOVERY.md](DISASTER-RECOVERY.md) for the recovery
+procedure, including NixOS reinstallation, secret recovery, and
+Restic data restoration.
+
 ## License
 
 This project is released into the public domain under the [Unlicense](LICENSE).
