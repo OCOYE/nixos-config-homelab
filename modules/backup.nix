@@ -36,8 +36,11 @@ in
 
     exclude = [
       "/var/cache"
-      "/home/*/.cache"
       "*.tmp"
+      "*.log"
+      "/var/lib/docker/overlay2"
+      "/var/lib/docker/image"
+      "/var/lib/docker/buildkit"
     ];
 
     pruneOpts = [
@@ -48,7 +51,7 @@ in
     ];
 
     timerConfig = {
-      OnCalendar = "19:00";
+      OnCalendar = "17:20";
       Persistent = true;
     };
   };
