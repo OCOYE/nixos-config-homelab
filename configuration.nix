@@ -18,6 +18,12 @@
     enable = true;
   };
 
+  services.fstrim.enable = true;
+  zramSwap = {
+    enable = true;
+    memoryPercent = 50;
+  };
+
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
