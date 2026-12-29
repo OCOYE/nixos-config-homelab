@@ -96,3 +96,7 @@ sudo nixos-rebuild switch --flake .
 ## Observability Preview
 
 ![Grafana Node Exporter Dashboard](./assets/grafana-dashboard.jpg)
+
+## License
+
+This project is released into the public domain under the [Unlicense](LICENSE).
