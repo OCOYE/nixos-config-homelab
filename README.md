@@ -89,7 +89,9 @@ For recovery, NixOS system generations make it possible to select a previous sys
 This README documents the infrastructure architecture and its design principles. It does not publish secret values, private hostnames, credentials, or machine-specific deployment details.
 
 ## Deployment
-``sudo nixos-rebuild switch --flake .``
+```bash
+sudo nixos-rebuild switch --flake .
+```
 
 ## Observability Preview
 
