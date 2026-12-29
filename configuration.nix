@@ -10,6 +10,7 @@
       ./hardware-configuration.nix
       ./imports/dockers-nix/searxng.nix
       ./imports/dockers-nix/caddy.nix
+      ./imports/dockers-nix/monitoring.nix
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
