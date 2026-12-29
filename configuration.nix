@@ -99,6 +99,8 @@
        neovim
        sops
        compose2nix
+       restic
+       rclone
      ];
    };
 
