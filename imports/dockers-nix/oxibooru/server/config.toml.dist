@@ -1,0 +1,199 @@
+# Used to salt the users' password hashes.
+password_secret = "change"
+# Used to generate filenames for static content (any bytes after the first 32 will be ignored).
+content_secret = "change"
+
+# full url to the homepage of this szurubooru site, with no trailing slash.
+#domain: # example: http://example.com
+
+data_url = "data"
+data_dir = "/data"
+
+# Webhooks to call when events occur (such as post/tag/user/etc. changes).
+# The listed urls will be called with a HTTP POST request with a payload
+# containing a snapshot resource as JSON. See docs/API.md for details.
+webhooks = []
+
+# Delete thumbnails and source files on post delete.
+# Original functionality is false, to mitigate the impacts of admins going on unchecked post purges.
+delete_source_files = false
+
+# Adds tag implications to post tags on edit.
+# Disabled by default because it causes uninuitive behaviors,
+# like tags not able to be removed due to being implied by another tag.
+append_tag_implications_on_post_edit = false
+
+# Threshold used for reverse search.
+# Must be a number between 0 and 1.
+post_similarity_threshold = 0.55
+
+pool_name_regex     = "^\\S+$"
+pool_category_regex = "^[^\\s%+#/]+$"
+
+# Directive for controlling log verbosity for different parts of the server.
+# Valid log levels are trace, debug, info, warn, and error.
+# For additional options, see https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives.
+log_filter = "oxibooru_server=info,tower_http=debug,axum=trace"
+
+# Enables/disables auto_explain in PostgreSQL.
+# When enabled, causes SQL queries to be logged and explained automatically.
+# This has a negative performance impact, but can be useful for debugging.
+auto_explain = false
+
+[thumbnails]
+avatar_width  = 300
+avatar_height = 300
+post_width    = 300
+post_height   = 300
+
+# Used to send password reset e-mails.
+# Port, username, and password are optional.
+#[smtp]
+#host = # example: "smtp.gmail.com"
+#port = # example: 25
+#username = # example: "bot"
+#password = # example: "groovy123"
+#from     = # example: "App <noreply@example.com>"
+
+[limits]
+max_image_width                  = 16384    # Widest image that can be uploaded
+max_image_height                 = 16384    # Tallest image that can be uploaded
+max_image_allocation             = "1GB"    # Largest uncompressed image size
+max_upload_size                  = "4GB"    # Largest file size that can be uploaded/downloaded
+ffmpeg_timeout_seconds           = 60       # Fallback timeout for FFmpeg processes that stall
+request_timeout_seconds          = 60       # Fallback timeout for server API
+max_download_redirects           = 5        # Maximum number of times downloader will follow redirects
+download_timeout_minutes         = 10       # Timeout for downloading files
+download_connect_timeout_seconds = 10       # Timeout for connecting to download URL
+
+# Preferences that are automatically applied to anonymous users. You can also apply server-wide preferences to other
+# user rank levels by making similar config tables, up to and including moderators. Preferences accumulate down the rank
+# hierarchy, so any tags/categories blacklisted for moderators are also blacklisted for power users, regular users, etc.
+[anonymous_preferences]
+tag_blacklist = []
+tag_category_blacklist = []
+hide_unsafe = false
+hide_sketchy = false
+hide_untagged = false
+
+[public_info]
+# Shown in the website title and on the front page.
+name = "oxibooru"
+
+default_user_rank = "regular"
+
+enable_safety = true
+
+# Don't make these more restrictive unless you want to annoy people.
+# If you do customize them, make sure to update the instructions in the registration form template as well.
+username_regex = "^[a-zA-Z0-9_-]{1,32}$"
+password_regex = "^.{5,}$"
+
+tag_name_regex          = "^\\S+$"
+tag_category_name_regex = "^[^\\s%+#/]+$"
+
+# Meant for manual password reset procedures.
+#contact_email = example: bob@example.com
+
+[public_info.privileges]
+user_create_self           = "anonymous" # Registration permission
+user_create_any            = "administrator"
+user_list                  = "regular"
+user_view                  = "regular"
+user_edit_any_name         = "moderator"
+user_edit_any_pass         = "moderator"
+user_edit_any_email        = "moderator"
+user_edit_any_avatar       = "moderator"
+user_edit_any_rank         = "moderator"
+user_edit_self_name        = "regular"
+user_edit_self_pass        = "regular"
+user_edit_self_email       = "regular"
+user_edit_self_avatar      = "regular"
+user_edit_self_rank        = "moderator" # One can't promote themselves or anyone to upper rank than their own
+user_delete_any            = "administrator"
+user_delete_self           = "regular"
+
+user_token_list_any        = "administrator"
+user_token_list_self       = "regular"
+user_token_create_any      = "administrator"
+user_token_create_self     = "regular"
+user_token_edit_any        = "administrator"
+user_token_edit_self       = "regular"
+user_token_delete_any      = "administrator"
+user_token_delete_self     = "regular"
+
+post_create_anonymous      = "regular"
+post_create_identified     = "regular"
+post_list                  = "anonymous"
+post_reverse_search        = "regular"
+post_view                  = "anonymous"
+post_view_featured         = "anonymous"
+post_edit_content          = "power"
+post_edit_description      = "regular"
+post_edit_flag             = "regular"
+post_edit_note             = "regular"
+post_edit_relation         = "regular"
+post_edit_safety           = "power"
+post_edit_source           = "regular"
+post_edit_tag              = "regular"
+post_edit_thumbnail        = "power"
+post_feature               = "moderator"
+post_delete                = "moderator"
+post_score                 = "regular"
+post_merge                 = "moderator"
+post_favorite              = "regular"
+post_bulk_edit_tag         = "power"
+post_bulk_edit_safety      = "power"
+post_bulk_edit_delete      = "power"
+
+tag_create                 = "regular"
+tag_edit_name              = "power"
+tag_edit_category          = "power"
+tag_edit_description       = "power"
+tag_edit_implication       = "power"
+tag_edit_suggestion        = "power"
+tag_list                   = "regular"
+tag_view                   = "anonymous"
+tag_merge                  = "moderator"
+tag_delete                 = "moderator"
+
+tag_category_create        = "moderator"
+tag_category_edit_name     = "moderator"
+tag_category_edit_color    = "moderator"
+tag_category_edit_order    = "moderator"
+tag_category_list          = "anonymous"
+tag_category_view          = "anonymous"
+tag_category_delete        = "moderator"
+tag_category_set_default   = "moderator"
+
+pool_create                = "regular"
+pool_edit_name             = "power"
+pool_edit_category         = "power"
+pool_edit_description      = "power"
+pool_edit_post             = "power"
+pool_list                  = "regular"
+pool_view                  = "anonymous"
+pool_merge                 = "moderator"
+pool_delete                = "moderator"
+
+pool_category_create       = "moderator"
+pool_category_edit_name    = "moderator"
+pool_category_edit_color   = "moderator"
+pool_category_list         = "anonymous"
+pool_category_view         = "anonymous"
+pool_category_delete       = "moderator"
+pool_category_set_default  = "moderator"
+
+comment_create             = "regular"
+comment_delete_any         = "moderator"
+comment_delete_own         = "regular"
+comment_edit_any           = "moderator"
+comment_edit_own           = "regular"
+comment_list               = "regular"
+comment_view               = "regular"
+comment_score              = "regular"
+
+snapshot_list              = "power"
+
+upload_create              = "regular"
+upload_use_downloader      = "power"

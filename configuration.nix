@@ -11,10 +11,10 @@
       ./imports/dockers-nix/searxng.nix
       ./imports/dockers-nix/caddy.nix
       ./imports/dockers-nix/monitoring.nix
+      ./imports/dockers-nix/oxibooru/oxibooru.nix
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
-  
 
   sops.defaultSopsFile = ./secrets/secrets.yaml;
   sops.age.keyFile = "/home/homelab/.config/sops/age/keys.txt";
@@ -83,6 +83,8 @@
   # Enable touchpad support (enabled default in most desktopManager).
   # services.libinput.enable = true;
 
+  nixpkgs.config.allowUnfree = true;
+
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.homelab = {
      isNormalUser = true;
@@ -95,6 +97,7 @@
        git
        neovim
        sops
+       compose2nix
      ];
    };
 
