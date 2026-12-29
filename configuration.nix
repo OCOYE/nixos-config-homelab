@@ -28,6 +28,11 @@
     memoryPercent = 50;
   };
 
+  sops.secrets."homelab_password_hash" = {
+    neededForUsers = true;
+  };
+
+  users.mutableUsers = false;
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
@@ -81,12 +86,14 @@
   users.users.homelab = {
      isNormalUser = true;
      extraGroups = [ "wheel" "docker" ]; # Enable ‘sudo’ for the user.
+     hashedPasswordFile = config.sops.secrets."homelab_password_hash".path;
      packages = with pkgs; [
        tree
        kitty
        python3
        git
        neovim
+       sops
      ];
    };
 
