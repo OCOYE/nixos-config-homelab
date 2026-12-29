@@ -1,6 +1,13 @@
 { config, pkgs, ... }:
 
 {
+  # 1. Declara o segredo e dá permissão de leitura para o usuário do Caddy
+  sops.secrets."caddy_env" = {
+    owner = config.services.caddy.user;
+    group = config.services.caddy.group;
+    mode = "0400";
+  };
+
   services.caddy = {
     enable = true;
 
@@ -9,7 +16,8 @@
       hash = "sha256-rpvV/CHi6aqTqJbMtoSDuOUIENkhOdXwbOiXtOkJEmw=";
     };
 
-    environmentFile = "/etc/secrets/caddy.env";
+    # 2. Aponta direto para o caminho gerado pelo sops-nix (/run/secrets/caddy_env)
+    environmentFile = config.sops.secrets."caddy_env".path;
 
     virtualHosts = {
       "search.meulab.top".extraConfig = ''
@@ -23,4 +31,5 @@
 
   networking.firewall.allowedTCPPorts = [ 80 443 ];
 }
+
 

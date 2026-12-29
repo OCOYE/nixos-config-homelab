@@ -13,6 +13,10 @@
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  
+
+  sops.defaultSopsFile = ./secrets/secrets.yaml;
+  sops.age.keyFile = "/home/homelab/.config/sops/age/keys.txt";
 
   virtualisation.docker = {
     enable = true;
