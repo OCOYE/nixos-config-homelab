@@ -12,6 +12,7 @@
       ./imports/dockers-nix/caddy.nix
       ./imports/dockers-nix/monitoring.nix
       ./imports/dockers-nix/oxibooru/oxibooru.nix
+      ./imports/tailscale.nix
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
@@ -138,7 +139,7 @@
   # networking.firewall.allowedTCPPorts = [ ... ];
   # networking.firewall.allowedUDPPorts = [ ... ];
   # Or disable the firewall altogether.
-  networking.firewall.enable = false;
+  networking.firewall.enable = true;
 
   # Copy the NixOS configuration file and link it from the resulting system
   # (/run/current-system/configuration.nix). This is useful in case you
