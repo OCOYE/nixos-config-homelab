@@ -14,7 +14,7 @@ prepare() {
     chmod 700 "$STATE_DIR"
 
     if [[ -e "$STATE_FILE" ]]; then
-        log "Estado anterior encontrado. Abortando para evitar inconsistências."
+        log "Previous state found. Aborting to prevent inconsistencies."
         return 1
     fi
 
@@ -28,18 +28,18 @@ prepare() {
     )
 
     if [[ ${#targets[@]} -eq 0 ]]; then
-        log "Nenhum target Docker ativo encontrado."
+        log "No active Docker targets found."
         return 0
     fi
 
     printf '%s\n' "${targets[@]}" > "$STATE_FILE"
 
-    log "Targets encontrados: ${targets[*]}"
-    log "Parando serviços Docker..."
+    log "Targets found: ${targets[*]}"
+    log "Stopping Docker services..."
 
     for target in "${targets[@]}"; do
         if ! systemctl stop "$target"; then
-            log "Falha ao parar $target. Tentando recuperar os serviços."
+            log "Failed to stop $target. Attempting to recover services."
 
             for restart_target in "${targets[@]}"; do
                 systemctl start "$restart_target" || true
@@ -50,33 +50,33 @@ prepare() {
         fi
     done
 
-    log "Todos os targets foram parados."
+    log "All targets have been stopped."
 }
 
 cleanup() {
     if [[ ! -f "$STATE_FILE" ]]; then
-        log "Nenhum estado de parada encontrado."
+        log "No shutdown state found."
         return 0
     fi
 
     mapfile -t targets < "$STATE_FILE"
 
-    log "Iniciando novamente os serviços Docker..."
+    log "Restarting Docker services..."
 
     local failed=0
 
     for target in "${targets[@]}"; do
         if ! systemctl start "$target"; then
-            log "Falha ao iniciar $target."
+            log "Failed to start $target."
             failed=1
         fi
     done
 
     if [[ "$failed" -eq 0 ]]; then
         rm -f "$STATE_FILE"
-        log "Todos os targets foram iniciados."
+        log "All targets have been started."
     else
-        log "Existem serviços que precisam de recuperação manual."
+        log "Some services require manual recovery."
         return 1
     fi
 }
@@ -89,7 +89,7 @@ case "${1:-}" in
         cleanup
         ;;
     *)
-        echo "Uso: $0 {prepare|cleanup}"
+        echo "Usage: $0 {prepare|cleanup}"
         exit 1
         ;;
 esac
