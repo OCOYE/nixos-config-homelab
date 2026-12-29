@@ -1,5 +1,4 @@
-
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   dockerBackup = pkgs.writeShellApplication {
@@ -18,6 +17,12 @@ in
     rclone
   ];
 
+  # Ativa automaticamente quando você habilitar algum serviço nativo com Postgres (ex: Immich)
+  services.postgresqlBackup = lib.mkIf config.services.postgresql.enable {
+    enable = true;
+    startAt = "17:05"; # Roda 15 min antes do Restic (17:20)
+  };
+
   services.restic.backups.homelab = {
     repository =
       "rclone:gdrive:Homelab_NixOS_Backups/Restic_Repository";
@@ -32,6 +37,8 @@ in
     paths = [
       "/var/lib"
       "/var/local"
+    ] ++ lib.optionals config.services.postgresql.enable [
+      "/var/backup"
     ];
 
     exclude = [
@@ -41,6 +48,7 @@ in
       "/var/lib/docker/overlay2"
       "/var/lib/docker/image"
       "/var/lib/docker/buildkit"
+      "/var/lib/postgresql"
     ];
 
     pruneOpts = [
