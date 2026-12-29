@@ -13,6 +13,7 @@
       ./imports/dockers-nix/monitoring.nix
       ./imports/dockers-nix/oxibooru/oxibooru.nix
       ./imports/tailscale.nix
+      ./modules/backup.nix
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
@@ -46,7 +47,7 @@
   networking.networkmanager.enable = true;
 
   # Set your time zone.
-  # time.timeZone = "Europe/Amsterdam";
+  time.timeZone = "America/Recife";
 
   # Configure network proxy if necessary
   # networking.proxy.default = "http://user:password@proxy:port/";

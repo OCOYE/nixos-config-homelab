@@ -1,6 +1,17 @@
 
 { config, pkgs, ... }:
 
+let
+  dockerBackup = pkgs.writeShellApplication {
+    name = "docker-backup";
+    runtimeInputs = [
+      pkgs.systemd
+      pkgs.gawk
+    ];
+    text = builtins.readFile ./scripts/docker-backup.sh;
+  };
+in
+
 {
   environment.systemPackages = with pkgs; [
     restic
@@ -13,13 +24,14 @@
 
     passwordFile = config.sops.secrets.restic-password.path;
     rcloneConfigFile = config.sops.secrets.rclone-config.path;
+    backupPrepareCommand = "${dockerBackup}/bin/docker-backup prepare";
+    backupCleanupCommand = "${dockerBackup}/bin/docker-backup cleanup";
 
     initialize = true;
 
     paths = [
-      "/etc/nixos"
-      "/home"
       "/var/lib"
+      "/var/local"
     ];
 
     exclude = [
