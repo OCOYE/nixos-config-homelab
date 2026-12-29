@@ -1,20 +1,27 @@
-{ config, pkgs, ... }:
+{ config, pkgs, lib, ... }:
 
+let
+  # Baixa o JSON oficial do Node Exporter Full (ID 1860, revisão 37) de forma reprodutível
+  nodeExporterDashboard = pkgs.fetchurl {
+    url = "https://grafana.com/api/dashboards/1860/revisions/37/download";
+    sha256 = sha256-1DE1aaanRHHeCOMWDGdOS1wBXxOF84UXAjJzT5Ek6mM=; # O Nix vai informar o hash exato na primeira tentativa
+  };
+in
 {
-  # Segredo da senha do admin do Grafana
+  # Segredos gerenciados pelo sops-nix
   sops.secrets."grafana_admin_password" = {
     owner = "grafana";
     group = "grafana";
     mode = "0400";
   };
 
-  # Segredo obrigatório para criptografia interna do banco do Grafana (NixOS 26.05+)
   sops.secrets."grafana_secret_key" = {
     owner = "grafana";
     group = "grafana";
     mode = "0400";
   };
 
+  # Coletor de métricas Prometheus (enxuto para 4GB de RAM)
   services.prometheus = {
     enable = true;
     retentionTime = "15d";
@@ -35,6 +42,7 @@
     ];
   };
 
+  # Painel visual Grafana + Provisioning declarativo
   services.grafana = {
     enable = true;
     settings = {
@@ -49,5 +57,31 @@
         secret_key = "$__file{${config.sops.secrets."grafana_secret_key".path}}";
       };
     };
+
+    # Provisioning: configura Data Source e Dashboards automaticamente via código
+    provision = {
+      enable = true;
+
+      datasources.settings.datasources = [
+        {
+          name = "Prometheus";
+          type = "prometheus";
+          access = "proxy";
+          url = "http://127.0.0.1:${toString config.services.prometheus.port}";
+          isDefault = true;
+        }
+      ];
+
+      dashboards.settings.providers = [
+        {
+          name = "Homelab Dashboards";
+          options.path = pkgs.runCommand "grafana-dashboards" {} ''
+            mkdir -p $out
+            cp ${nodeExporterDashboard} $out/node-exporter-full.json
+          '';
+        }
+      ];
+    };
   };
 }
+
