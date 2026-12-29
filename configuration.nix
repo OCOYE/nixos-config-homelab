@@ -8,10 +8,16 @@
   imports =
     [ # Include the results of the hardware scan.
       ./hardware-configuration.nix
-#      ./python.nix
+      ./imports/dockers-nix/searxng.nix
+      ./imports/dockers-nix/caddy.nix
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+
+  virtualisation.docker = {
+    enable = true;
+  };
+
 
   # Use the systemd-boot EFI boot loader.
   boot.loader.systemd-boot.enable = true;
@@ -64,19 +70,15 @@
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.homelab = {
      isNormalUser = true;
-     extraGroups = [ "wheel" ]; # Enable ‘sudo’ for the user.
+     extraGroups = [ "wheel" "docker" ]; # Enable ‘sudo’ for the user.
      packages = with pkgs; [
        tree
        kitty
        python3
        git
+       neovim
      ];
    };
-
-  # In /etc/nixos/configuration.nix
-  virtualisation.docker = {
-    enable = true;
-  };
 
   # programs.firefox.enable = true;
 
