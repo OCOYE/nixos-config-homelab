@@ -10,21 +10,25 @@ The current Restic job backs up these host paths:
 
 - `/var/lib`
 - `/var/local`
-- `/var/backup` — only when `services.postgresql.enable` is enabled.
+- `/var/backup/postgresql` (the `services.postgresqlBackup.location` default) — only when `services.postgresql.enable` is enabled.
 
 The current exclusions are:
 
 - `/var/cache`, `*.tmp`, and `*.log`.
 - `/var/lib/docker/overlay2`, `/var/lib/docker/image`, and `/var/lib/docker/buildkit`.
+- `/var/lib/containers/storage/overlay`, `/var/lib/containers/storage/overlay-images`, `/var/lib/containers/storage/overlay-layers`, `/var/lib/containers/storage/tmp`, and `/var/lib/containers/storage/cache`.
 - `/var/lib/postgresql`.
 
 This has several recovery implications:
 
-- Docker image layers, image metadata, and BuildKit cache are not backed up. Docker Compose definitions and image references come from Git; pull or rebuild those images after recovery. User-uploaded application files under `/var/local` are not excluded by these Docker paths.
-- The native NixOS PostgreSQL data directory under `/var/lib/postgresql` is not backed up as raw files. When `services.postgresql.enable` is true, `services.postgresqlBackup` creates logical SQL dumps under `/var/backup/postgresql` (the NixOS default location), and Restic includes `/var/backup`. In the current configuration, the dump is scheduled for 17:05 and Restic for 17:20.
+- Docker/Podman image layers, image metadata, and BuildKit cache are not backed up. Container definitions and image references come from Git; pull or rebuild those images after recovery. User-uploaded application files under `/var/local` are not excluded by these paths.
+- **Podman named volumes are backed up**: `/var/lib/containers/storage/volumes` is intentionally not excluded, so persistent data stored in named volumes (for example under `/var/lib/containers/storage/volumes/<name>/_data`) is included in the snapshot.
+- The native NixOS PostgreSQL data directory under `/var/lib/postgresql` is not backed up as raw files. When `services.postgresql.enable` is true, the Restic prepare hook runs `postgresqlBackup.service` and verifies that the fresh dump exists before the backup starts; Restic includes the dump directory (`/var/backup/postgresql` by default). The scheduled 17:05 `postgresqlBackup` timer is kept as a fallback, but the dump is not assumed to be complete based on timing alone.
 - OxiBooru's containerized PostgreSQL data is stored separately at `/var/local/oxibooru/sql`; it remains part of the `/var/local` backup and is restored as a data directory.
 
-Configured exclusions apply, so the repository is **not** a full-disk image. It does not contain the boot partition, a complete NixOS installation, the host's generated hardware configuration, or the user's entire home directory. The `docker-backup.sh` prepare/cleanup hooks stop and restart active Docker Compose targets matching `docker-compose-*-root.target`; they do not stop native systemd services.
+Configured exclusions apply, so the repository is **not** a full-disk image. It does not contain the boot partition, a complete NixOS installation, the host's generated hardware configuration, or the user's entire home directory. The `docker-backup.sh` prepare/cleanup hooks stop and restart:
+- active container units (`podman-*.service`, excluding helper units such as `podman-network-*` and `podman-build-*`, plus legacy `docker-compose-*-root.target` / `podman-compose-*-root.target`);
+- the native services listed in `nativeBackupUnits` in `modules/backup.nix` (currently `grafana.service` and `prometheus.service`), which hold state under `/var/lib`.
 
 The NixOS configuration is recovered from Git. A new machine must generate its own `hardware-configuration.nix`; do not reuse the old machine's hardware file on different hardware. The Age private key must be recovered separately from Bitwarden.
 
@@ -165,7 +169,7 @@ Restore only the persistent directories required by the services being recovered
 
 ## 6. Restore persistent data for all services
 
-The backup contains service state found under `/var/lib` and `/var/local`, plus `/var/backup` when native PostgreSQL is enabled. Restore each service's persistent data to its original path. The backup does not contain Docker image layers or the native PostgreSQL data directory under `/var/lib/postgresql` because those paths are excluded.
+The backup contains service state found under `/var/lib` and `/var/local`, plus `/var/backup/postgresql` when native PostgreSQL is enabled. Restore each service's persistent data to its original path. The backup does not contain container image layers or the native PostgreSQL data directory under `/var/lib/postgresql` because those paths are excluded; Podman named volumes under `/var/lib/containers/storage/volumes` are included.
 
 ### 6.1. Identify each service's persistent directories
 
@@ -240,7 +244,7 @@ Compare the recovered numeric UID/GID with the service account configured on the
 
 ### 6.4. Restore native NixOS PostgreSQL dump files (when enabled)
 
-When `services.postgresql.enable` is true, the current `backup.nix` enables `services.postgresqlBackup` and adds `/var/backup` to the Restic paths. The NixOS default dump directory is `/var/backup/postgresql`. Because no database list or custom location is set in the supplied configuration, the NixOS module defaults to a dump of all databases (`all.sql.gz`) using gzip compression. The previous dump may also be present as `all.prev.sql.gz`.
+When `services.postgresql.enable` is true, the current `backup.nix` enables `services.postgresqlBackup` and adds the configured dump directory to the Restic paths (`/var/backup/postgresql` by default). Because no database list or custom location is set in the supplied configuration, the NixOS module defaults to a dump of all databases (`all.sql.gz`) using gzip compression. The previous dump may also be present as `all.prev.sql.gz`.
 
 Check which dump files are present in the restored snapshot:
 
@@ -393,7 +397,7 @@ The configured Restic systemd service runs daily at **17:20** and applies the co
 - 12 monthly snapshots
 - 2 yearly snapshots
 
-When `services.postgresql.enable` is true, `services.postgresqlBackup` is also enabled and scheduled for **17:05**. With the current defaults (no explicit database list or location), it writes the all-databases gzip dump to `/var/backup/postgresql/all.sql.gz`. Restic includes `/var/backup` only when native PostgreSQL is enabled. Check that the PostgreSQL dump has completed before the Restic job starts, especially if the database is large; the 15-minute schedule gap is not a hard dependency between the two timers.
+When `services.postgresql.enable` is true, `services.postgresqlBackup` is enabled and scheduled for **17:05** as a fallback. The Restic prepare hook also starts `postgresqlBackup.service` explicitly and verifies that the resulting dump is non-empty and recent before Restic begins, so the 15-minute timer gap is no longer relied on. With the current defaults (no explicit database list or location), the dump is written to `/var/backup/postgresql/all.sql.gz` and Restic includes the configured dump directory only when native PostgreSQL is enabled.
 
 To run the native PostgreSQL dump manually (when the default `all` backup unit is in use), then trigger Restic:
 
@@ -408,7 +412,7 @@ sudo systemctl status restic-backups-homelab.service
 
 If the native PostgreSQL service is disabled, skip the `postgresqlBackup-all.service` commands. If the PostgreSQL backup configuration is later changed to name individual databases, check the corresponding `postgresqlBackup-<database>.service` units instead.
 
-The `docker-backup.sh` prepare hook stops every active Docker Compose target matching `docker-compose-*-root.target`; the cleanup hook starts the targets recorded by the prepare hook again. This protects the stopped Compose-managed applications during the Restic run. It does **not** stop native systemd services; use each service's own backup mechanism or stop its unit explicitly if a quiesced file-level backup is required.
+The `docker-backup.sh` prepare hook stops active container units (excluding Podman helper units) and the native services listed in `nativeBackupUnits` in `modules/backup.nix`; the cleanup hook restarts the recorded units and verifies they are active again, keeping the state file for retry if recovery is incomplete. Native services that store state under `/var/lib` or `/var/local` must be added to `nativeBackupUnits`; otherwise their files may be copied while the service is running.
 
 After the Restic run, confirm that the service completed successfully and that the expected containers are running:
 
@@ -440,6 +444,6 @@ On 2026-12-29, before the `backup.nix` changes documented above:
 - The active Docker Compose targets were started again after the backup; the OxiBooru client, server, and PostgreSQL containers were running.
 - A file-restore test successfully started the restored OxiBooru PostgreSQL 16 data directory and confirmed 31 tables.
 
-The validation above applies to that earlier backup configuration. The newer native PostgreSQL dump schedule, `/var/backup` inclusion, and additional exclusions must be verified with a fresh backup and restore check. In particular, confirm that `/var/backup/postgresql/all.sql.gz` appears in the new Restic snapshot when native PostgreSQL is enabled.
+The validation above applies to that earlier backup configuration. The newer PostgreSQL dump ordering/check, the container-aware and native-service hooks, the refined exclusions, and Podman named-volume inclusion must be verified with a fresh backup and restore check. In particular, confirm that `/var/backup/postgresql/all.sql.gz` appears in the new Restic snapshot when native PostgreSQL is enabled and that any named volumes under `/var/lib/containers/storage/volumes` are present.
 
 Update this section after future recovery drills. A successful repository check does not replace a periodic restore test.

@@ -128,6 +128,7 @@
        compose2nix
        restic
        rclone
+       opencode
      ];
    };
 
