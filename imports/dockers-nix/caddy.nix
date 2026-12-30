@@ -40,6 +40,13 @@
         }
         reverse_proxy localhost:8040
       '';
+
+      "home.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy localhost:8032
+      '';
     };
   };
 

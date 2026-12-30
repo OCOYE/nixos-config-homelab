@@ -14,6 +14,7 @@
       ./imports/dockers-nix/oxibooru/oxibooru.nix
       ./imports/tailscale.nix
       ./modules/backup.nix
+      ./imports/dockers-nix/homepage/homepage.nix
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
