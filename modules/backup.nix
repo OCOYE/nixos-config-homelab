@@ -6,6 +6,7 @@ let
     runtimeInputs = [
       pkgs.systemd
       pkgs.gawk
+      pkgs.gnugrep
     ];
     text = builtins.readFile ./scripts/docker-backup.sh;
   };
@@ -48,6 +49,7 @@ in
       "/var/lib/docker/overlay2"
       "/var/lib/docker/image"
       "/var/lib/docker/buildkit"
+      "/var/lib/containers/storage"
       "/var/lib/postgresql"
     ];
 

@@ -23,8 +23,29 @@
   sops.age.keyFile = "/home/homelab/.config/sops/age/keys.txt";
 
   virtualisation.docker = {
-    enable = true;
+    enable = false;
+
+    rootless = {
+      enable = true;
+      setSocketVariable = true;
+    };
   };
+
+  virtualisation.podman = {
+    enable = true;
+    dockerCompat = true;
+  };
+
+  virtualisation.oci-containers.backend = lib.mkForce "podman";
+
+  virtualisation.containers.registries.settings = {
+    unqualified-search-registries = [
+      "docker.io"
+      "ghcr.io"
+    ];
+  };
+
+
 
   services.fstrim.enable = true;
   zramSwap = {
@@ -91,11 +112,12 @@
   # Define a user account. Don't forget to set a password with ‘passwd’.
   users.users.homelab = {
      isNormalUser = true;
-     extraGroups = [ "wheel" "docker" ]; # Enable ‘sudo’ for the user.
+     extraGroups = [ "wheel" ]; # Enable ‘sudo’ for the user.
      hashedPasswordFile = config.sops.secrets."homelab_password_hash".path;
      openssh.authorizedKeys.keys = [
        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICd4AqlrCNhPcRMEjoZh1oOimUkQHMaVTDdK6uP1SjxJ ocoye"
      ];
+
      packages = with pkgs; [
        tree
        kitty
@@ -108,6 +130,8 @@
        rclone
      ];
    };
+
+
 
   # programs.firefox.enable = true;
 

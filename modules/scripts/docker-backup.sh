@@ -2,11 +2,11 @@
 
 set -uo pipefail
 
-STATE_DIR="/run/restic-docker-backup"
-STATE_FILE="$STATE_DIR/targets"
+STATE_DIR="/run/restic-container-backup"
+STATE_FILE="$STATE_DIR/units"
 
 log() {
-    echo "[docker-backup] $*"
+    echo "[container-backup] $*"
 }
 
 prepare() {
@@ -18,39 +18,57 @@ prepare() {
         return 1
     fi
 
+    # 1. Busca targets completos (seja gerado com prefixo docker-compose ou podman-compose)
     mapfile -t targets < <(
         systemctl list-units \
             --type=target \
             --state=active \
             --no-legend \
-            'docker-compose-*-root.target' |
+            'docker-compose-*-root.target' 'podman-compose-*-root.target' |
         awk '{print $1}'
     )
 
-    if [[ ${#targets[@]} -eq 0 ]]; then
-        log "No active Docker targets found."
+    # 2. Busca também serviços individuais do oci-containers (se houver algum fora de compose)
+    mapfile -t services < <(
+        systemctl list-units \
+            --type=service \
+            --state=active \
+            --no-legend \
+            'podman-*.service' |
+        awk '{print $1}' |
+        grep -vE '^podman-(auto-update|clean-transient|restart)\.service$' || true
+    )
+
+    # Junta tudo numa lista única
+    local units=("${targets[@]}" "${services[@]}")
+
+    if [[ ${#units[@]} -eq 0 ]]; then
+        log "No active container targets or services found."
         return 0
     fi
 
-    printf '%s\n' "${targets[@]}" > "$STATE_FILE"
+    printf '%s\n' "${units[@]}" > "$STATE_FILE"
 
-    log "Targets found: ${targets[*]}"
-    log "Stopping Docker services..."
+    log "Units found: ${units[*]}"
+    log "Stopping container units..."
 
-    for target in "${targets[@]}"; do
-        if ! systemctl stop "$target"; then
-            log "Failed to stop $target. Attempting to recover services."
+    for unit in "${units[@]}"; do
+        # Verifica se a unit ainda está ativa (pois parar um target já para os serviços filhos dele)
+        if systemctl is-active --quiet "$unit"; then
+            if ! systemctl stop "$unit"; then
+                log "Failed to stop $unit. Attempting to recover services."
 
-            for restart_target in "${targets[@]}"; do
-                systemctl start "$restart_target" || true
-            done
+                for restart_unit in "${units[@]}"; do
+                    systemctl start "$restart_unit" || true
+                done
 
-            rm -f "$STATE_FILE"
-            return 1
+                rm -f "$STATE_FILE"
+                return 1
+            fi
         fi
     done
 
-    log "All targets have been stopped."
+    log "All container units have been stopped."
 }
 
 cleanup() {
@@ -59,22 +77,22 @@ cleanup() {
         return 0
     fi
 
-    mapfile -t targets < "$STATE_FILE"
+    mapfile -t units < "$STATE_FILE"
 
-    log "Restarting Docker services..."
+    log "Restarting container units..."
 
     local failed=0
 
-    for target in "${targets[@]}"; do
-        if ! systemctl start "$target"; then
-            log "Failed to start $target."
+    for unit in "${units[@]}"; do
+        if ! systemctl start "$unit"; then
+            log "Failed to start $unit."
             failed=1
         fi
     done
 
     if [[ "$failed" -eq 0 ]]; then
         rm -f "$STATE_FILE"
-        log "All targets have been started."
+        log "All container units have been started."
     else
         log "Some services require manual recovery."
         return 1
