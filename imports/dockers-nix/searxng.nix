@@ -17,7 +17,7 @@
     settings = {
       server = {
         port = 8888;
-        bind_address = "0.0.0.0"; # Libera acesso pela rede local
+        bind_address = "127.0.0.1"; # Libera acesso pela rede local
         # Troque por uma chave aleatória (ou use sops-nix com environmentFile)
         secret_key = "@searxng_secret_password@";
         limiter = false; # Desativa limite de requisições (ideal para uso próprio/Open WebUI)

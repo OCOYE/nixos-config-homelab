@@ -15,6 +15,7 @@
       ./imports/tailscale.nix
       ./modules/backup.nix
       ./imports/dockers-nix/homepage/homepage.nix
+      ./imports/dockers-nix/open-webui.nix
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
@@ -48,10 +49,14 @@
 
 
   services.fstrim.enable = true;
+
   zramSwap = {
     enable = true;
-    memoryPercent = 50;
+    algorithm = "zstd";
+    memoryPercent = 100;
   };
+
+  systemd.oomd.enable = true;
 
   sops.secrets."homelab_password_hash" = {
     neededForUsers = true;

@@ -45,6 +45,14 @@ in
           }
 
           {
+            "OpenWebUI" = {
+              icon = "open-webui";
+              href = "https://ai.meulab.top";
+              description = "AI Chat Interface";
+            };
+          }
+
+          {
             "Monitoring (Grafana)" = {
               icon = "si-grafana";
               href = "https://monitoring.meulab.top";

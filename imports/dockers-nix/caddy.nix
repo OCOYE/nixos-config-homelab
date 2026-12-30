@@ -48,6 +48,13 @@
         }
         reverse_proxy 127.0.0.1:8032
       '';
+
+      "ai.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy 127.0.0.1:2046
+      '';
     };
   };
 }
