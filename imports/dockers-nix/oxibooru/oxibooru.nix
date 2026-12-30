@@ -33,7 +33,7 @@
       "/var/local/oxibooru/data:/data:ro"
     ];
     ports = [
-      "8040:80/tcp"
+      "127.0.0.1:8040:80/tcp"
     ];
     dependsOn = [
       "oxibooru-server"

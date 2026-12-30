@@ -93,6 +93,9 @@
      isNormalUser = true;
      extraGroups = [ "wheel" "docker" ]; # Enable ‘sudo’ for the user.
      hashedPasswordFile = config.sops.secrets."homelab_password_hash".path;
+     openssh.authorizedKeys.keys = [
+       "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICd4AqlrCNhPcRMEjoZh1oOimUkQHMaVTDdK6uP1SjxJ ocoye"
+     ];
      packages = with pkgs; [
        tree
        kitty
@@ -130,11 +133,11 @@
     enable = true;
     openFirewall = true;
     settings = {
-      PasswordAuthentication = true;
+      PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
       PermitRootLogin = "no";
       AllowUsers = [ "homelab" ];
-      maxAuthTries = 3;
+      MaxAuthTries = 3;
       PerSourcePenalties = "crash:3600s authfail:1s max:86400s";
     };
   };
@@ -143,8 +146,20 @@
   # networking.firewall.allowedTCPPorts = [ ... ];
   # networking.firewall.allowedUDPPorts = [ ... ];
   # Or disable the firewall altogether.
-  networking.firewall.enable = true;
+  networking.firewall = {
+    enable = true;
 
+    allowedTCPPorts = [
+      22
+    ];
+  
+    allowedUDPPorts = [
+      config.services.tailscale.port
+    ];
+    checkReversePath = "loose"; 
+    trustedInterfaces = [ "tailscale0" ];
+  
+  };
   # Copy the NixOS configuration file and link it from the resulting system
   # (/run/current-system/configuration.nix). This is useful in case you
   # accidentally delete configuration.nix.
