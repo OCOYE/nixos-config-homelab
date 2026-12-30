@@ -1,5 +1,6 @@
 # Modulo NixOS 26.11: Open WebUI executado como contêiner Podman.
-# Importe este arquivo em /etc/nixos/configuration.nix.
+# Fica na rede Podman "ai", a mesma do SearXNG, sem portas publicadas no host.
+# O acesso externo é somente via Caddy (ai.meulab.top).
 
 { ... }:
 {
@@ -11,16 +12,29 @@
       pull = "newer";
       autoStart = true;
 
-      # Porta do host 2046 -> porta interna padrão do Open WebUI 8080.
-      ports = [ "127.0.0.1:2046:8080" ];
-
       # Volume nomeado: mantém banco de dados, usuários, conversas e arquivos.
       volumes = [ "open-webui:/app/backend/data" ];
 
       # Mantém a chave de sessão dentro do volume persistente após recriações.
+      # SearXNG é acessado pelo DNS interno da rede "ai".
       environment = {
         WEBUI_SECRET_KEY_FILE = "/app/backend/data/.webui_secret_key";
+        ENABLE_WEB_SEARCH = "True";
+        WEB_SEARCH_ENGINE = "searxng";
+        SEARXNG_QUERY_URL = "http://searxng:8888/search?q=<query>";
       };
+
+      log-driver = "journald";
+      extraOptions = [
+        "--network=ai"
+        "--ip=10.89.10.11"
+        "--network-alias=open-webui"
+      ];
     };
+  };
+
+  systemd.services."podman-open-webui" = {
+    after = [ "podman-network-ai.service" "podman-searxng.service" ];
+    requires = [ "podman-network-ai.service" "podman-searxng.service" ];
   };
 }

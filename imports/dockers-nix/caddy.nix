@@ -25,7 +25,7 @@
         tls {
           dns cloudflare {env.CLOUDFLARE_API_TOKEN}
         }
-        reverse_proxy 127.0.0.1:8888
+        reverse_proxy 10.89.10.10:8888
       '';
 
       "monitoring.meulab.top".extraConfig = ''
@@ -53,7 +53,7 @@
         tls {
           dns cloudflare {env.CLOUDFLARE_API_TOKEN}
         }
-        reverse_proxy 127.0.0.1:2046
+        reverse_proxy 10.89.10.11:8080
       '';
     };
   };

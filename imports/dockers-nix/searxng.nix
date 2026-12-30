@@ -1,33 +1,75 @@
+# SearXNG executado como contêiner Podman na rede compartilhada "ai".
+# Sem portas publicadas no host: o acesso externo é somente via Caddy
+# (search.meulab.top) e o Open WebUI acessa por http://searxng:8888.
+
 { config, pkgs, ... }:
 
 {
-  sops.secrets."searxng.env" = {
+  sops.secrets."searxng-secret" = {
     sopsFile = ../../secrets/searxng.env;
     format = "dotenv";
-    key = "";
+    key = "searxng_secret_password";
   };
 
-  services.searx = {
-    enable = true;
-    # Garante que está usando o SearXNG (fork ativo) em vez do Searx antigo
-    package = pkgs.searxng;
+  # settings.yml é renderizado em runtime pelo sops-nix para não colocar o
+  # segredo no store do Nix. O template fica legível pelo usuário do contêiner.
+  sops.templates."searxng-settings.yml" = {
+    content = ''
+      use_default_settings: true
+      server:
+        port: 8888
+        bind_address: "0.0.0.0"
+        secret_key: "${config.sops.placeholder."searxng-secret"}"
+        limiter: false
+      search:
+        formats:
+          - html
+          - json
+    '';
+    mode = "0444";
+  };
 
-    environmentFile = config.sops.secrets."searxng.env".path;
-
-    settings = {
-      server = {
-        port = 8888;
-        bind_address = "127.0.0.1"; # Libera acesso pela rede local
-        # Troque por uma chave aleatória (ou use sops-nix com environmentFile)
-        secret_key = "@searxng_secret_password@";
-        limiter = false; # Desativa limite de requisições (ideal para uso próprio/Open WebUI)
-      };
-
-      # Libera JSON além de HTML (obrigatório para conectar no Open WebUI!)
-      search.formats = [ "html" "json" ];
+  # Rede Podman compartilhada entre SearXNG e Open WebUI.
+  systemd.services."podman-network-ai" = {
+    unitConfig.Description = "Rede Podman compartilhada ai (SearXNG + Open WebUI)";
+    path = [ pkgs.podman ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStop = "podman network rm -f ai";
     };
+    script = ''
+      podman network inspect ai || podman network create \
+        --subnet 10.89.10.0/24 --gateway 10.89.10.1 ai
+    '';
+    wantedBy = [ "multi-user.target" ];
   };
 
-  # Abre a porta 8888 no firewall
-  networking.firewall.allowedTCPPorts = [ 8888 ];
+  virtualisation.oci-containers.containers.searxng = {
+    image = "docker.io/searxng/searxng:latest";
+    pull = "newer";
+    autoStart = true;
+
+    volumes = [
+      "${config.sops.templates."searxng-settings.yml".path}:/etc/searxng/settings.yml:ro"
+    ];
+
+    # A imagem oficial usa 8080 por padrão e sobrescreve o settings.yml;
+    # forçamos 8888 para bater com o Caddy e o Open WebUI.
+    environment = {
+      SEARXNG_PORT = "8888";
+    };
+
+    log-driver = "journald";
+    extraOptions = [
+      "--network=ai"
+      "--ip=10.89.10.10"
+      "--network-alias=searxng"
+    ];
+  };
+
+  systemd.services."podman-searxng" = {
+    after = [ "podman-network-ai.service" ];
+    requires = [ "podman-network-ai.service" ];
+  };
 }
