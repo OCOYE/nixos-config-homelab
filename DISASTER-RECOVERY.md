@@ -10,7 +10,7 @@ The current Restic job backs up these host paths:
 
 - `/var/lib`
 - `/var/local`
-- the configured `services.postgresqlBackup.location` (default `/var/backup/postgresql`) — only when `services.postgresql.enable` is enabled.
+- the configured native database dump directory, when a native database backup service is enabled.
 
 The current exclusions are:
 
@@ -23,18 +23,15 @@ This has several recovery implications:
 
 - Podman/Docker image layers, image metadata, and BuildKit cache are not backed up. Container definitions and image references come from Git; pull or rebuild those images after recovery. User-uploaded application files under `/var/local` are not excluded by these paths.
 - **Podman named volumes are backed up**: `/var/lib/containers/storage/volumes` is intentionally not excluded, so persistent data stored in named volumes (for example under `/var/lib/containers/storage/volumes/<name>/_data`) is included in the snapshot.
-- The native NixOS PostgreSQL data directory under `/var/lib/postgresql` is not backed up as raw files. When `services.postgresql.enable` is true, the Restic prepare hook runs `postgresqlBackup.service` and verifies that the fresh dump exists before the backup starts; Restic includes the dump directory (`/var/backup/postgresql` by default). The scheduled 17:05 `postgresqlBackup` timer is kept as a fallback, but the dump is not assumed to be complete based on timing alone.
-- OxiBooru's containerized PostgreSQL data is stored separately at `/var/local/oxibooru/sql`; it remains part of the `/var/local` backup and is restored as a data directory.
-- Open WebUI's named volume `open-webui` is stored under `/var/lib/containers/storage/volumes/open-webui/_data`. Because the Podman storage volume directory is not excluded, this named volume is included in the backup.
+- Native database data directories excluded from the backup are not restored as raw files. When a native database backup service is configured, `modules/backup.nix` adds its dump directory to the Restic paths and the prepare hook ensures a fresh logical dump exists before the backup starts.
+- Containerized database data stored under `/var/local` or in a named volume remains part of the backup and is restored as ordinary persistent data.
 
 Configured exclusions apply, so the repository is **not** a full-disk image. It does not contain the boot partition, a complete NixOS installation, the host's generated hardware configuration, or the user's entire home directory. The `docker-backup.sh` prepare/cleanup hooks stop and restart:
 - container units in an active or transitioning state (`podman-*.service` and `docker-*.service`, excluding helper units such as `podman-network-*`, `podman-build-*`, `podman-prune`, `podman-auto-update`, `podman-clean-transient`, `podman-restart`, `docker-network-*`, and `docker-build-*`);
 - legacy Compose targets `podman-compose-*-root.target` and `docker-compose-*-root.target`;
-- the native services listed in `nativeBackupUnits` in `modules/backup.nix` (currently `grafana.service` and `prometheus.service`), which hold state under `/var/lib`.
+- the native services listed in `nativeBackupUnits` in `modules/backup.nix`, which hold state under `/var/lib`.
 
 The NixOS configuration is recovered from Git. A new machine must generate its own `hardware-configuration.nix`; do not reuse the old machine's hardware file on different hardware. The Age private key must be recovered separately from Bitwarden.
-
-A full clean-machine boot was not completed in the VM test because the host did not have enough memory for a stable VM. File-level recovery was tested: a Restic snapshot was restored, the OxiBooru PostgreSQL data directory was started successfully with PostgreSQL 16, and the database reported 31 tables. The final backup and repository check also completed successfully. Therefore, data recovery is validated, but a complete bare-metal rebuild on replacement hardware is not yet an end-to-end tested procedure.
 
 ## Recovery prerequisites
 
@@ -158,29 +155,29 @@ $RESTORE_DIR/
 └── var/
     ├── lib/
     ├── local/
-    └── backup/
-        └── postgresql/   # only when native PostgreSQL is enabled
+    └── backup/           # only when a native database dump directory is configured
+        └── <database>/
 ```
 
 Inspect the recovered directories and identify which service owns each path before copying anything into the live filesystem:
 
 ```bash
-sudo find "$RESTORE_DIR/var/lib" "$RESTORE_DIR/var/local" "$RESTORE_DIR/var/backup" \
-  -mindepth 1 -maxdepth 3 -print 2>/dev/null | sort
+sudo find "$RESTORE_DIR/var" \
+  -mindepth 1 -maxdepth 4 -print 2>/dev/null | sort
 ```
 
 Restore only the persistent directories required by the services being recovered. Do not blindly replace all of `/var/lib`; it can contain state belonging to the newly installed operating system and packages.
 
 ## 6. Restore persistent data for all services
 
-The backup contains service state found under `/var/lib` and `/var/local`, plus `/var/backup/postgresql` when native PostgreSQL is enabled. Restore each service's persistent data to its original path. The backup does not contain container image layers or the native PostgreSQL data directory under `/var/lib/postgresql` because those paths are excluded; Podman named volumes under `/var/lib/containers/storage/volumes` are included.
+The backup contains service state found under `/var/lib` and `/var/local`, plus any configured native database dump directory. Restore each service's persistent data to its original path. The backup does not contain container image layers or excluded raw database data directories; Podman named volumes under `/var/lib/containers/storage/volumes` are included.
 
 ### 6.1. Identify each service's persistent directories
 
 List the directories present in the restored snapshot:
 
 ```bash
-sudo find "$RESTORE_DIR/var/lib" "$RESTORE_DIR/var/local" "$RESTORE_DIR/var/backup" \
+sudo find "$RESTORE_DIR/var" \
   -mindepth 1 -maxdepth 4 -type d -print 2>/dev/null | sort
 ```
 
@@ -200,22 +197,36 @@ Do not copy files into a live database or application data directory. On a repla
 List the active container units and Compose targets before stopping anything:
 
 ```bash
-systemctl list-units --type=service --state=active 'podman-*.service' 'docker-*.service'
-systemctl list-units --type=target --state=active 'podman-compose-*-root.target' 'docker-compose-*-root.target'
+mapfile -t container_units < <(
+  systemctl list-units --type=service --all --no-legend --plain \
+    'podman-*.service' 'docker-*.service' |
+  awk '{print $1}' |
+  grep -Ev '^(podman-(network|build)-.*|podman-(prune|auto-update|clean-transient|restart)\.service|docker-(network|build)-.*)$'
+)
+
+mapfile -t compose_targets < <(
+  systemctl list-units --type=target --state=active --no-legend --plain \
+    'podman-compose-*-root.target' 'docker-compose-*-root.target' |
+  awk '{print $1}'
+)
+
+printf '%s\n' "${compose_targets[@]}" "${container_units[@]}"
 ```
 
-Stop the Compose targets and standalone container services that are running. For the current configuration, this includes the OxiBooru target and the standalone Open WebUI container:
+Stop all discovered Compose targets and container services:
 
 ```bash
-sudo systemctl stop podman-compose-oxibooru-root.target podman-open-webui.service
+for unit in "${compose_targets[@]}" "${container_units[@]}"; do
+  [[ -n "$unit" ]] || continue
+  sudo systemctl stop "$unit"
+done
 ```
 
-If legacy Docker Compose targets or other container units are active, include them as well. Do not stop Podman helper units such as `podman-network-*`, `podman-build-*`, `podman-prune`, `podman-auto-update`, `podman-clean-transient`, or `podman-restart`.
+Do not stop Podman helper units such as `podman-network-*`, `podman-build-*`, `podman-prune`, `podman-auto-update`, `podman-clean-transient`, or `podman-restart`.
 
-Also stop any native systemd service whose persistent directory you are about to replace. In the current configuration, the native services that write state under `/var/lib` are `grafana.service` and `prometheus.service`. Use the actual unit name found in the NixOS configuration, for example:
+Also stop any native systemd service whose persistent directory you are about to replace. Use the unit names found in the NixOS configuration, for example:
 
 ```bash
-sudo systemctl stop grafana.service prometheus.service
 sudo systemctl stop <service>.service
 ```
 
@@ -245,93 +256,44 @@ sudo stat -c '%U:%G (%u:%g) mode=%a %n' /var/lib/<service> /var/local/<service> 
 
 Compare the recovered numeric UID/GID with the service account configured on the replacement host (`id <user>`) or, for containers, with the account inside the exact image being deployed. `cp -a` preserves the old ownership; it does not guarantee that those IDs are correct on different hardware or after a configuration/image change. Correct ownership only when you have confirmed the expected user and group. Do not apply a blanket `chown` to all restored paths.
 
-### 6.4. Restore native NixOS PostgreSQL dump files (when enabled)
+### 6.4. Restore Podman named volumes
 
-When `services.postgresql.enable` is true, the current `backup.nix` enables `services.postgresqlBackup` and adds the configured dump directory to the Restic paths (`/var/backup/postgresql` by default). Because no database list or custom location is set in the supplied configuration, the NixOS module defaults to a dump of all databases (`all.sql.gz`) using gzip compression. The previous dump may also be present as `all.prev.sql.gz`. The current `backup.nix` prepare hook and dump validation assume this all-databases layout (`postgresqlBackup.service` and `all.sql.gz`); if databases are configured individually later, the module must be updated together with the service names.
+Named volumes are stored under `/var/lib/containers/storage/volumes/<volume>/_data` and are included in the backup. List the volumes present in the restored snapshot:
+
+```bash
+sudo find "$RESTORE_DIR/var/lib/containers/storage/volumes" \
+  -mindepth 1 -maxdepth 1 -type d -print 2>/dev/null | sort
+```
+
+For each volume that belongs to a service being recovered, make sure the volume exists on the replacement host and copy its restored contents:
+
+```bash
+sudo podman volume inspect <volume> >/dev/null 2>&1 || sudo podman volume create <volume>
+sudo mkdir -p "/var/lib/containers/storage/volumes/<volume>/_data"
+sudo cp -a "$RESTORE_DIR/var/lib/containers/storage/volumes/<volume>/_data/." \
+  "/var/lib/containers/storage/volumes/<volume>/_data/"
+```
+
+Replace `<volume>` with the real volume name. Confirm the expected ownership for the configured container image before changing permissions; do not apply a blanket `chown`. Stop the containers that use the volume before restoring it, as described in step 6.2.
+
+### 6.5. Restore native database dump files (when configured)
+
+When a native database backup service is configured, `modules/backup.nix` adds its configured dump directory to the Restic paths and the prepare hook ensures a fresh logical dump exists before the backup starts. The restored snapshot may therefore contain dump files under the configured dump directory (by default under `/var/backup/`).
 
 Check which dump files are present in the restored snapshot:
 
 ```bash
-sudo find "$RESTORE_DIR/var/backup/postgresql" -maxdepth 1 -type f -printf '%f %s bytes\n' 2>/dev/null | sort
+sudo find "$RESTORE_DIR/var/backup" -type f -printf '%p %s bytes\n' 2>/dev/null | sort
 ```
 
-If the directory exists and contains the expected dump, copy it to the same location on the replacement host:
+If the configured dump directory exists and contains the expected dump, copy it to the same location on the replacement host, preserving ownership and permissions:
 
 ```bash
-sudo mkdir -p /var/backup/postgresql
-sudo cp -a "$RESTORE_DIR/var/backup/postgresql/." /var/backup/postgresql/
+sudo mkdir -p <dump-directory>
+sudo cp -a "$RESTORE_DIR/<dump-directory>/." <dump-directory>/
 ```
 
-Keep the original file ownership and permissions. The NixOS backup service creates these files as the `postgres` user with restrictive permissions. With the current `backup.nix`, when native PostgreSQL is enabled, the Restic prepare hook starts `postgresqlBackup.service` and fails the backup if `all.sql.gz` is missing, empty, or older than the start of the run (with a 60-second clock-skew allowance). Therefore, if the dump directory is absent from the snapshot, either native PostgreSQL is disabled or the snapshot predates this behavior; do not assume a SQL dump exists.
-
-The SQL dump is imported after the NixOS configuration is activated and the PostgreSQL service is running; see step 7. Do not copy a native PostgreSQL dump into `/var/lib/postgresql`. That directory is intentionally excluded and should be initialized by NixOS/PostgreSQL on the replacement host.
-
-### 6.5. Restore OxiBooru data (containerized PostgreSQL)
-
-OxiBooru uses bind-mounted data under `/var/local`, so its files are included independently of the native PostgreSQL backup mechanism:
-
-- `/var/local/oxibooru/data` — application/media data.
-- `/var/local/oxibooru/sql` — the containerized PostgreSQL data directory.
-
-The Podman Compose target is included in the stop procedure in step 6.2. If you are restoring OxiBooru alone, make sure this target is stopped before copying:
-
-```bash
-sudo systemctl stop podman-compose-oxibooru-root.target
-```
-
-Restore its data from the staging tree:
-
-```bash
-sudo mkdir -p /var/local/oxibooru/data /var/local/oxibooru/sql
-sudo cp -a "$RESTORE_DIR/var/local/oxibooru/data/." /var/local/oxibooru/data/
-sudo cp -a "$RESTORE_DIR/var/local/oxibooru/sql/." /var/local/oxibooru/sql/
-```
-
-For the currently tested `postgres:16-alpine` image, the PostgreSQL account used UID/GID `70`. Confirm the account inside the exact image configured for OxiBooru before applying ownership changes, especially if the PostgreSQL image or major version has changed:
-
-```bash
-sudo podman run --rm --entrypoint id postgres:16-alpine postgres
-```
-
-If the output confirms UID/GID `70`, the previously tested ownership and permission repair is:
-
-```bash
-sudo chown -R 70:70 /var/local/oxibooru/sql
-sudo chmod 700 /var/local/oxibooru/sql
-```
-
-Do not apply that numeric ownership blindly after changing the database image. Use the UID/GID reported by the configured image instead. Apply the same principle to any other database or containerized service: confirm the expected account from its configured image before changing ownership.
-
-### 6.6. Restore Podman named volumes (Open WebUI)
-
-Open WebUI stores its database, users, conversations, files, and session key in the named volume `open-webui`, mounted at `/app/backend/data`. The volume data is included in the backup under `/var/lib/containers/storage/volumes/open-webui/_data`.
-
-Stop the container before restoring the volume:
-
-```bash
-sudo systemctl stop podman-open-webui.service
-```
-
-Ensure the volume exists. If it does not exist yet, create it with Podman:
-
-```bash
-sudo podman volume inspect open-webui >/dev/null 2>&1 || sudo podman volume create open-webui
-```
-
-Copy the restored volume contents into the volume data directory, preserving metadata:
-
-```bash
-sudo cp -a "$RESTORE_DIR/var/lib/containers/storage/volumes/open-webui/_data/." \
-  /var/lib/containers/storage/volumes/open-webui/_data/
-```
-
-Confirm the expected ownership for the configured Open WebUI image before changing permissions; do not apply a blanket `chown`. Start the container after the copy:
-
-```bash
-sudo systemctl start podman-open-webui.service
-```
-
-Once all selected file-based service directories, named volumes, and dump files have been restored, proceed to activate the NixOS configuration.
+Replace `<dump-directory>` with the path configured in `modules/backup.nix`. The dump is imported after the NixOS configuration is activated and the database service is running; see step 7. Do not copy a logical dump into the database's raw data directory. That directory is intentionally excluded and should be initialized by NixOS on the replacement host.
 
 ## 7. Activate the NixOS configuration and start services
 
@@ -354,25 +316,11 @@ Check for failed systemd units:
 sudo systemctl --failed
 ```
 
-### 7.1. Import the native PostgreSQL dump, if applicable
+### 7.1. Import native database dumps, if applicable
 
-This step applies only when the host uses the native NixOS PostgreSQL service and the restored snapshot contains `/var/backup/postgresql/all.sql.gz`. Keep applications that depend on this PostgreSQL instance stopped until the import has completed.
+This step applies only when a native database service is configured and the restored snapshot contains its dump files under the configured dump directory. Keep applications that depend on the database stopped until the import has completed.
 
-Confirm that the configured PostgreSQL major version is compatible with the source host's version, then start the database service:
-
-```bash
-sudo systemctl start postgresql.service
-sudo systemctl status postgresql.service
-```
-
-Restore the all-databases dump into a newly initialized PostgreSQL cluster:
-
-```bash
-sudo -u postgres bash -o pipefail -c \
-  'gzip -dc /var/backup/postgresql/all.sql.gz | psql -X postgres'
-```
-
-Use the actual dump filename if it differs. Run this against a fresh/empty cluster, not on top of an existing database set that you need to preserve. The command above is for the default gzip-compressed `pg_dumpall` output; adapt it only after checking the configured compression and dump format. Do not use this step for OxiBooru's containerized database, which is restored from `/var/local/oxibooru/sql` in step 6.5.
+Confirm that the database version on the replacement host is compatible with the version that produced the dump, then start the database service and import the dump using the database engine's documented restore procedure. Run the import against a fresh/empty database instance, not on top of existing data that you need to preserve.
 
 ### 7.2. Start the recovered application services
 
@@ -384,10 +332,30 @@ systemctl list-unit-files --type=target 'podman-compose-*-root.target' 'docker-c
 sudo podman ps -a
 ```
 
-Start only the Podman Compose targets (or legacy Docker Compose targets) that should be running on this host. Use the actual target names shown by the command above, for example:
+Discover all container units and Compose targets on the host:
 
 ```bash
-sudo systemctl start podman-compose-oxibooru-root.target
+mapfile -t container_units < <(
+  systemctl list-units --type=service --all --no-legend --plain \
+    'podman-*.service' 'docker-*.service' |
+  awk '{print $1}' |
+  grep -Ev '^(podman-(network|build)-.*|podman-(prune|auto-update|clean-transient|restart)\.service|docker-(network|build)-.*)$'
+)
+
+mapfile -t compose_targets < <(
+  systemctl list-unit-files --type=target --no-legend --plain \
+    'podman-compose-*-root.target' 'docker-compose-*-root.target' |
+  awk '{print $1}'
+)
+```
+
+Start the Compose targets and container units that should be running on this host:
+
+```bash
+for unit in "${compose_targets[@]}" "${container_units[@]}"; do
+  [[ -n "$unit" ]] || continue
+  sudo systemctl start "$unit"
+done
 ```
 
 Start native application services after their data and any required databases have been restored:
@@ -398,13 +366,11 @@ sudo systemctl status <service>.service
 sudo journalctl -u <service>.service -b --no-pager -n 100
 ```
 
-For OxiBooru, check PostgreSQL readiness and application logs when that service is part of the recovery:
+Inspect container logs for any container unit that fails to start:
 
 ```bash
-sudo podman exec oxibooru-sql pg_isready -U oxi -d oxi
-sudo podman logs --tail 100 oxibooru-sql
-sudo podman logs --tail 100 oxibooru-server
-sudo podman logs --tail 100 oxibooru-client
+sudo journalctl -u <container-unit>.service -b --no-pager -n 100
+sudo podman logs --tail 100 <container>
 ```
 
 Verify each recovered application through its configured hostname or local endpoint. Also confirm that any container images excluded from the backup have been pulled or rebuilt successfully.
@@ -429,20 +395,16 @@ The configured Restic systemd service runs daily at **17:20** and applies the co
 - 12 monthly snapshots
 - 2 yearly snapshots
 
-When `services.postgresql.enable` is true, `services.postgresqlBackup` is enabled and scheduled for **17:05** as a fallback. The Restic prepare hook also starts `postgresqlBackup.service` explicitly and verifies that the resulting dump is non-empty and recent before Restic begins, so the 15-minute timer gap is no longer relied on. With the current defaults (no explicit database list or location), the dump is written to `/var/backup/postgresql/all.sql.gz` and Restic includes the configured dump directory only when native PostgreSQL is enabled. This hook assumes the all-databases dump (`postgresqlBackup.service` and `all.sql.gz`); changing to per-database dumps requires updating `backup.nix`.
+When a native database backup service is configured, `modules/backup.nix` also enables it and schedules it as a fallback. The Restic prepare hook starts the database backup service explicitly and verifies that the resulting dump is non-empty and recent before Restic begins. The hook assumes the configured default dump layout; changing the database backup configuration requires updating `backup.nix`.
 
-To run the native PostgreSQL dump manually (when the default `all` backup unit is in use), then trigger Restic:
+To trigger the Restic backup manually:
 
 ```bash
-sudo systemctl start postgresqlBackup.service
-sudo systemctl status postgresqlBackup.service
-sudo journalctl -u postgresqlBackup.service --no-pager -n 100
-
 sudo systemctl start restic-backups-homelab.service
 sudo systemctl status restic-backups-homelab.service
 ```
 
-If the native PostgreSQL service is disabled, skip the `postgresqlBackup.service` commands. If the PostgreSQL backup configuration is later changed to name individual databases, the prepare hook must be updated to start and validate those `postgresqlBackup-<database>.service` units and files instead.
+If a native database backup service is configured, trigger it first and verify it completed successfully, or rely on the prepare hook which does this automatically before Restic starts.
 
 The `docker-backup.sh` prepare hook stops container units in an active or transitioning state (`podman-*.service` and `docker-*.service`, excluding helper units), active legacy Compose targets, and the native services listed in `nativeBackupUnits` in `modules/backup.nix`; the cleanup hook restarts the recorded units and verifies they are active again, keeping the state file for retry if recovery is incomplete. Native services that store state under `/var/lib` or `/var/local` must be added to `nativeBackupUnits`; otherwise their files may be copied while the service is running.
 
@@ -461,11 +423,7 @@ sudo env \
   restic -r rclone:gdrive:Homelab_NixOS_Backups/Restic_Repository check
 ```
 
-When native PostgreSQL is enabled, also confirm that the dump exists and is non-empty:
-
-```bash
-sudo ls -lh /var/backup/postgresql/
-```
+When a native database backup service is enabled, also confirm that the dump exists and is non-empty in the configured dump directory.
 
 ## Last recorded validation
 
@@ -473,9 +431,9 @@ On 2026-12-29, in the earlier Docker Compose-era configuration and before the Po
 
 - Snapshot `e00306f4` was saved successfully; the backup processed approximately 7.3 GiB.
 - The Restic repository check completed with `no errors were found` and reported 3 snapshots.
-- The active Docker Compose targets were started again after the backup (in that earlier configuration); the OxiBooru client, server, and PostgreSQL containers were running.
-- A file-restore test successfully started the restored OxiBooru PostgreSQL 16 data directory and confirmed 31 tables.
+- The active Docker Compose targets were started again after the backup (in that earlier configuration), and the restored containers were running.
+- A file-restore test successfully started a restored database data directory and confirmed that its tables were present.
 
-The validation above applies to that earlier Docker Compose-era configuration. The Podman migration, the PostgreSQL dump ordering/check, the container-aware and native-service hooks, the refined exclusions, and Podman named-volume inclusion must be verified with a fresh backup and restore check. In particular, confirm that the OxiBooru Podman target and containers are stopped and restarted correctly, that `/var/backup/postgresql/all.sql.gz` appears in the new Restic snapshot when native PostgreSQL is enabled, and that named volumes such as `/var/lib/containers/storage/volumes/open-webui` are present and can be restored.
+The validation above applies to that earlier Docker Compose-era configuration. The Podman migration, the database dump ordering/check, the container-aware and native-service hooks, the refined exclusions, and Podman named-volume inclusion must be verified with a fresh backup and restore check. In particular, confirm that container targets and containers are stopped and restarted correctly, that configured database dumps appear in the new Restic snapshot when enabled, and that named volumes under `/var/lib/containers/storage/volumes` are present and can be restored.
 
 Update this section after future recovery drills. A successful repository check does not replace a periodic restore test.
