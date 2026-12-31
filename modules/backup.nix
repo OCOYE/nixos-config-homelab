@@ -12,6 +12,7 @@ let
     "grafana.service"
     "prometheus.service"
     "opencloud.service"
+    "immich-server.service"
   ];
 
   dockerBackup = pkgs.writeShellApplication {

@@ -55,6 +55,13 @@
         }
         reverse_proxy 10.89.10.11:8080
       '';
+   
+      "photo.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy 127.0.0.1:2283
+      '';
     };
   };
 }

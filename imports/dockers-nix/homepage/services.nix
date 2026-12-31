@@ -37,10 +37,18 @@ in
       {
         "Services" = [
           {
-            "OxiBooru" = {
-              icon = "mdi-image-multiple";
-              href = "https://oxibooru.meulab.top";
-              description = "Image Gallery";
+            "OpenCloud" = {
+              icon = "opencloud";
+              href = "https://cloud.meulab.top";
+              description = "Cloud Storage and Collaboration";
+            };
+          }
+
+          {
+            "Immich" = {
+              icon = "immich";
+              href = "https://photo.meulab.top";
+              description = "Photo and Video Backup";
             };
           }
 
