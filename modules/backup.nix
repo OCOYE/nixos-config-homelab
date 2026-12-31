@@ -11,6 +11,7 @@ let
   nativeBackupUnits = [
     "grafana.service"
     "prometheus.service"
+    "opencloud.service"
   ];
 
   dockerBackup = pkgs.writeShellApplication {

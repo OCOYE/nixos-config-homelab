@@ -35,11 +35,11 @@
         reverse_proxy 127.0.0.1:3000
       '';
 
-      "oxibooru.meulab.top".extraConfig = ''
+      "cloud.meulab.top".extraConfig = ''
         tls {
           dns cloudflare {env.CLOUDFLARE_API_TOKEN}
         }
-        reverse_proxy 127.0.0.1:8040
+        reverse_proxy 127.0.0.1:7487
       '';
 
       "home.meulab.top".extraConfig = ''

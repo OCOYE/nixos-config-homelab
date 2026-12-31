@@ -15,6 +15,7 @@
       ./modules/backup.nix
       ./imports/dockers-nix/homepage/homepage.nix
       ./imports/dockers-nix/open-webui.nix
+      ./imports/dockers-nix/opencloud.nix
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
