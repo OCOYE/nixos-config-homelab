@@ -11,7 +11,6 @@
       ./imports/dockers-nix/searxng.nix
       ./imports/dockers-nix/caddy.nix
       ./imports/dockers-nix/monitoring.nix
-      ./imports/dockers-nix/oxibooru/oxibooru.nix
       ./imports/tailscale.nix
       ./modules/backup.nix
       ./imports/dockers-nix/homepage/homepage.nix
