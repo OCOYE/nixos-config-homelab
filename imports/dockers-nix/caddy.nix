@@ -62,6 +62,20 @@
         }
         reverse_proxy 127.0.0.1:2283
       '';
+
+      "booru.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy 127.0.0.1:8455
+      '';
+
+      "monloader.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy 127.0.0.1:8456
+      '';
     };
   };
 }
