@@ -20,8 +20,16 @@
       ./imports/dockers-nix/monbooru.nix
       ./imports/dockers-nix/arr/arr.nix
     ];
+ 
+  boot.kernel.sysctl."kernel.sysrq" = 1;
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  
+  nix.settings = {
+    max-jobs = 1;
+    cores = 1;
+  };
+
 
   sops.defaultSopsFile = ./secrets/secrets.yaml;
   sops.age.keyFile = "/home/homelab/.config/sops/age/keys.txt";
@@ -129,7 +137,6 @@
      packages = with pkgs; [
        tree
        kitty
-       python3
        git
        neovim
        sops
