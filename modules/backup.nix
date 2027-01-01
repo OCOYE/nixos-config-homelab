@@ -8,12 +8,25 @@ let
   # Add a service here whenever a new native service stores data under those
   # paths. Container units (podman-*.service / docker-*.service) are discovered
   # automatically by modules/scripts/docker-backup.sh.
-  nativeBackupUnits = [
-    "grafana.service"
-    "prometheus.service"
-    "opencloud.service"
-    "immich-server.service"
-  ];
+  # The *arr stack stores its SQLite databases and configuration under
+  # /var/lib (prowlarr, radarr, sonarr, bazarr, qBittorrent, jellyfin and
+  # seerr), which is already covered by the Restic paths below. Stopping the
+  # units keeps those databases application-consistent during the snapshot.
+  # FlareSolverr is stateless and therefore needs no quiescing.
+  nativeBackupUnits =
+    [
+      "grafana.service"
+      "prometheus.service"
+      "opencloud.service"
+      "immich-server.service"
+    ]
+    ++ lib.optionals config.services.prowlarr.enable [ "prowlarr.service" ]
+    ++ lib.optionals config.services.radarr.enable [ "radarr.service" ]
+    ++ lib.optionals config.services.sonarr.enable [ "sonarr.service" ]
+    ++ lib.optionals config.services.bazarr.enable [ "bazarr.service" ]
+    ++ lib.optionals config.services.qbittorrent.enable [ "qbittorrent.service" ]
+    ++ lib.optionals config.services.jellyfin.enable [ "jellyfin.service" ]
+    ++ lib.optionals config.services.seerr.enable [ "seerr.service" ];
 
   dockerBackup = pkgs.writeShellApplication {
     name = "docker-backup";

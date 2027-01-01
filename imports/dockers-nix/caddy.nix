@@ -9,8 +9,8 @@
 
   services.caddy = {
     enable = true;
-    # IMPORTANTE: false mantém as portas 80 e 443 fechadas na rede local
-    # O acesso continuará funcionando normalmente via interface 'tailscale0'
+    # IMPORTANT: false keeps ports 80 and 443 closed on the local network.
+    # Access still works normally through the 'tailscale0' interface.
     openFirewall = false;
 
     package = pkgs.caddy.withPlugins {
@@ -75,6 +75,59 @@
           dns cloudflare {env.CLOUDFLARE_API_TOKEN}
         }
         reverse_proxy 127.0.0.1:8456
+      '';
+
+      # Native *arr stack (imports/dockers-nix/arr/arr.nix). All upstreams are
+      # bound to loopback and their firewall ports are closed; Caddy is the only
+      # entry point. qBittorrent keeps the original Host header (Caddy's default)
+      # and has HostHeaderValidation disabled in its config for that reason.
+      "prowlarr.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy 127.0.0.1:9696
+      '';
+
+      "radarr.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy 127.0.0.1:7878
+      '';
+
+      "sonarr.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy 127.0.0.1:8989
+      '';
+
+      "bazarr.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy 127.0.0.1:6767
+      '';
+
+      "qbittorrent.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy 127.0.0.1:8080
+      '';
+
+      "jellyfin.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy 127.0.0.1:8096
+      '';
+
+      "seerr.meulab.top".extraConfig = ''
+        tls {
+          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+        }
+        reverse_proxy 127.0.0.1:5055
       '';
     };
   };

@@ -18,6 +18,7 @@
       ./imports/dockers-nix/opencloud.nix
       ./imports/dockers-nix/immich.nix
       ./imports/dockers-nix/monbooru.nix
+      ./imports/dockers-nix/arr/arr.nix
     ];
 
   nix.settings.experimental-features = [ "nix-command" "flakes" ];
