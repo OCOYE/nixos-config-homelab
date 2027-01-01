@@ -13,13 +13,20 @@ let
   # seerr), which is already covered by the Restic paths below. Stopping the
   # units keeps those databases application-consistent during the snapshot.
   # FlareSolverr is stateless and therefore needs no quiescing.
+  # Caddy and Tailscale keep state under /var/lib/caddy and /var/lib/tailscale.
+  # Redis is the Immich cache instance and stores its state under
+  # /var/lib/redis-immich. PostgreSQL is intentionally not listed: its raw data
+  # directory is excluded and the prepare hook takes a logical dump instead.
   nativeBackupUnits =
     [
+      "caddy.service"
+      "tailscale.service"
       "grafana.service"
       "prometheus.service"
       "opencloud.service"
       "immich-server.service"
     ]
+    ++ lib.optionals (config.services.redis.servers.immich.enable or false) [ "redis-immich.service" ]
     ++ lib.optionals config.services.prowlarr.enable [ "prowlarr.service" ]
     ++ lib.optionals config.services.radarr.enable [ "radarr.service" ]
     ++ lib.optionals config.services.sonarr.enable [ "sonarr.service" ]

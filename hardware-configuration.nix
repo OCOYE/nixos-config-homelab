@@ -14,8 +14,22 @@
   boot.extraModulePackages = [ ];
 
   fileSystems."/" =
+    { device = "none";
+      fsType = "tmpfs";
+      options = [ "defaults" "size=3G" "mode=755" ];
+    };
+
+  fileSystems."/persistent" =
     { device = "/dev/disk/by-uuid/39607f81-69a8-45cd-8e2b-50e6eb2691a2";
       fsType = "ext4";
+      neededForBoot = true;
+    };
+
+  fileSystems."/nix" =
+    { device = "/persistent/nix";
+      fsType = "none";
+      options = [ "bind" ];
+      neededForBoot = true;
     };
 
   fileSystems."/boot" =

@@ -13,6 +13,7 @@
       ./imports/dockers-nix/monitoring.nix
       ./imports/tailscale.nix
       ./modules/backup.nix
+      ./modules/impermanence.nix
       ./imports/dockers-nix/homepage/homepage.nix
       ./imports/dockers-nix/open-webui.nix
       ./imports/dockers-nix/opencloud.nix
@@ -28,11 +29,21 @@
   nix.settings = {
     max-jobs = 1;
     cores = 1;
+    auto-optimise-store = true;
+  };
+
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 14d";
   };
 
 
   sops.defaultSopsFile = ./secrets/secrets.yaml;
-  sops.age.keyFile = "/home/homelab/.config/sops/age/keys.txt";
+  # The age key lives directly on the persistent filesystem so it is available
+  # when the systemd sops-install-secrets service runs at boot.
+  sops.age.keyFile = "/persistent/etc/sops/age/keys.txt";
+  sops.useSystemdActivation = true;
 
   virtualisation.docker = {
     enable = false;
@@ -68,10 +79,6 @@
   };
 
   systemd.oomd.enable = true;
-
-  sops.secrets."homelab_password_hash" = {
-    neededForUsers = true;
-  };
 
   users.mutableUsers = false;
 
@@ -129,7 +136,7 @@
   users.users.homelab = {
      isNormalUser = true;
      extraGroups = [ "wheel" ]; # Enable ‘sudo’ for the user.
-     hashedPasswordFile = config.sops.secrets."homelab_password_hash".path;
+     hashedPassword = "$6$MqqRnu..MR0/ZD5S$7oqO/ooMyZqZqzmPQDgi3yuAFkXygQKnFgz7hjT4UuMO9Gr5id4US4cbSYOkOWyQc87pZ4m9IloBuLSfrJpYf0";
      openssh.authorizedKeys.keys = [
        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICd4AqlrCNhPcRMEjoZh1oOimUkQHMaVTDdK6uP1SjxJ ocoye"
      ];
