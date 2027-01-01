@@ -1,6 +1,6 @@
 # Declarative NixOS Infrastructure
 
-This repository describes a Git-managed infrastructure built on NixOS. It brings operating-system settings, network policy, reverse proxying, container configuration, TLS, monitoring, and secret management under version control.
+This repository describes a Git-managed infrastructure built on NixOS. It brings operating-system settings, network policy, reverse proxying, container configuration, TLS, monitoring, secret management, and persistent-state management under version control. The host is impermanent: the root filesystem is a tmpfs, and only explicitly declared paths under `/persistent` survive reboots.
 
 ## Why NixOS?
 
@@ -56,26 +56,55 @@ graph TD
 
 Secrets are stored encrypted and managed with `sops-nix`, using an Age key for decryption. The configuration makes decrypted secrets available where required, including Caddy, Grafana, and the NixOS user password hash. Plaintext secrets should not be committed to Git.
 
+## Impermanence and persistent state
+
+The host is configured as an impermanent system. The root filesystem (`/`) is a tmpfs, so changes outside explicitly persisted locations are discarded on reboot. `modules/impermanence.nix` binds the following paths from `/persistent`:
+
+- Directories: `/data`, `/home`, `/var/lib`, `/var/local`, `/var/backup`, `/etc/rclone`, `/etc/opencloud`, `/etc/NetworkManager/system-connections`, and `/var/cache/restic-backups-homelab`.
+- Files: the SSH host keys under `/etc/ssh/` and `/etc/machine-id`.
+
+Persisting `/etc/machine-id` keeps the host identity stable across reboots; the Impermanence module includes the workaround required for `/etc/machine-id` to be initialized and mounted correctly. `hideMounts = true` adds `x-gvfs-hide` so GVfs-aware file managers do not show the bind mounts; it does not hide them from services or backups.
+
+Consequences for operations:
+
+- Application state must live in one of the persisted directories or in a Podman named volume under `/var/lib/containers/storage/volumes`.
+- `/data` stores media and torrents for the *arr stack. It is persisted locally but **intentionally excluded from the Restic backup** because of its size.
+- `/var/backup` stores the PostgreSQL logical dump (`/var/backup/postgresql/all.sql.gz`); it is persisted and included in the Restic backup.
+- The filesystem layout in `hardware-configuration.nix` is part of the Impermanence design: `/` is tmpfs, `/persistent` is mounted with `neededForBoot = true`, and `/nix` is bind-mounted from `/persistent/nix`. This layout must be preserved when moving to new hardware.
+
 ## Core components
 
 | Component | Role | Service port |
 | --- | --- | ---: |
 | NixOS | Declarative operating system and system configuration | — |
 | Nix flakes | Reproducible configuration inputs and deployment definitions | — |
+| Impermanence | Declarative persistent-state management on top of a tmpfs root | — |
 | `sops-nix` | Encrypted secret management | — |
 | Age | Encryption identity used for secret decryption | — |
+| Restic + Rclone | Encrypted backups to Google Drive | — |
 | Cloudflare DNS | Public DNS for service hostnames | — |
 | Caddy | HTTP reverse proxy and TLS endpoint | `80`, `443` |
 | Grafana | Metrics visualization and dashboards | `3000` |
 | Prometheus | Metrics collection and storage | `9090` |
 | Node Exporter | Host metrics exporter | `9100` |
 
+## Persistence and backup modules
+
+The persistence and backup behavior lives in `modules/`:
+
+- `modules/impermanence.nix` declares the `/persistent` storage layout and the directories and files that survive reboots.
+- `modules/backup.nix` configures daily Restic backups to Google Drive through Rclone. It defines the backup paths and exclusions, the retention policy, the PostgreSQL dump check, the SOPS-managed Restic/Rclone credentials, and `nativeBackupUnits`, the native services that must be stopped for an application-consistent snapshot.
+- `modules/scripts/docker-backup.sh` is the prepare/cleanup hook used by Restic. It discovers active `podman-*.service`/`docker-*.service` units and legacy Compose targets, stops them together with the native services from `nativeBackupUnits`, and restarts and verifies them after the backup.
+
+Podman image layers and caches are excluded from the backup, while Podman named volumes under `/var/lib/containers/storage/volumes` are included. Native PostgreSQL data under `/var/lib/postgresql` is excluded and replaced by a fresh logical dump taken before the Restic snapshot.
+
 ## Configuration principles
 
 - **Declarative by default:** system and service state should be expressed in Nix configuration.
 - **Git as the source of truth:** infrastructure changes should be committed and reviewable.
 - **Secrets stay encrypted:** credentials and other sensitive values should be handled through `sops-nix`, not stored as plaintext in the repository.
-- **Recoverability:** system generations provide a rollback path when a configuration change introduces a regression.
+- **Explicit persistence:** state that must survive reboots must be declared in `modules/impermanence.nix`; everything else on the tmpfs root is ephemeral.
+- **Recoverability:** system generations provide a rollback path when a configuration change introduces a regression, while Restic protects the declared persistent service data.
 - **Reproducibility:** rebuilds should rely on declared configuration and pinned inputs, not undocumented manual steps.
 
 ## Operational model
@@ -100,8 +129,8 @@ sudo nixos-rebuild switch --flake .
 ## Disaster Recovery
 
 See [DISASTER-RECOVERY.md](DISASTER-RECOVERY.md) for the recovery
-procedure, including NixOS reinstallation, secret recovery, and
-Restic data restoration.
+procedure, including NixOS reinstallation, secret recovery, Impermanence
+layout preservation, and Restic data restoration to the `/persistent` paths.
 
 ## License
 
