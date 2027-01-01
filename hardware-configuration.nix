@@ -16,7 +16,7 @@
   fileSystems."/" =
     { device = "none";
       fsType = "tmpfs";
-      options = [ "defaults" "size=2500MB" "mode=755" ];
+      options = [ "defaults" "size=2500M" "mode=755" ];
     };
 
   fileSystems."/persistent" =
