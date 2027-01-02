@@ -110,13 +110,6 @@ in
               description = "Media Requests";
             };
           }
-          {
-            "Monbooru" = {
-              icon = "mdi-image-multiple";
-              href = "https://booru.meulab.top";
-              description = "Image Booru Gallery";
-            };
-          }
         ];
       }
 
@@ -134,13 +127,6 @@ in
               icon = "qbittorrent";
               href = "https://qbittorrent.meulab.top";
               description = "Torrent Client";
-            };
-          }
-          {
-            "Monloader" = {
-              icon = "mdi-cloud-download";
-              href = "https://monloader.meulab.top";
-              description = "Media Downloader";
             };
           }
         ];

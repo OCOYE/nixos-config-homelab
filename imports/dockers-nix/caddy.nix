@@ -63,20 +63,6 @@
         reverse_proxy 127.0.0.1:2283
       '';
 
-      "booru.meulab.top".extraConfig = ''
-        tls {
-          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
-        }
-        reverse_proxy 127.0.0.1:8455
-      '';
-
-      "monloader.meulab.top".extraConfig = ''
-        tls {
-          dns cloudflare {env.CLOUDFLARE_API_TOKEN}
-        }
-        reverse_proxy 127.0.0.1:8456
-      '';
-
       # Native *arr stack (imports/dockers-nix/arr/arr.nix). All upstreams are
       # bound to loopback and their firewall ports are closed; Caddy is the only
       # entry point. qBittorrent keeps the original Host header (Caddy's default)

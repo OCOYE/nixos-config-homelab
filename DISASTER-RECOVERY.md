@@ -227,8 +227,6 @@ The current configuration's main persistent locations are:
 | OpenCloud | `/var/lib/opencloud` |
 | Immich | `/var/lib/immich`, `/var/backup/postgresql/all.sql.gz`, `/var/lib/redis-immich` |
 | Open WebUI (Podman named volume) | `/var/lib/containers/storage/volumes/open-webui/_data` |
-| Monbooru | `/var/lib/monbooru` |
-| Monloader | `/var/lib/monloader` |
 | *arr stack | `/var/lib/prowlarr`, `/var/lib/radarr`, `/var/lib/sonarr`, `/var/lib/bazarr`, `/var/lib/qBittorrent`, `/var/lib/jellyfin`, `/var/lib/seerr` |
 | SearXNG | No persistent application data (settings regenerated from SOPS) |
 | Media and torrents | `/data` — intentionally not backed up |
