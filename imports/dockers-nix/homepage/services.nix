@@ -1,4 +1,3 @@
-
 { pkgs, ... }:
 
 let
@@ -23,6 +22,7 @@ in
     settings = {
       title = "Homelab";
       headerStyle = "clean";
+      statusStyle = "dot";
 
       background = {
         image = "/images/homelab-wallpaper.jpg";
@@ -31,48 +31,149 @@ in
         brightness = 50;
         opacity = 50;
       };
+
+      layout = [
+        {
+          "Cloud & AI" = {
+            style = "row";
+            columns = 1;
+          };
+        }
+        {
+          "Media & Gallery" = {
+            style = "row";
+            columns = 1;
+          };
+        }
+        {
+          "Infra & Utilities" = {
+            style = "row";
+            columns = 1;
+          };
+        }
+        {
+          "Automation (*arr)" = {
+            style = "row";
+            columns = 1;
+          };
+        }
+      ];
     };
 
     services = [
       {
-        "Services" = [
+        "Cloud & AI" = [
           {
             "OpenCloud" = {
               icon = "opencloud";
-              href = "https://cloud.meulab.top";
+              href = "https://meulab.top";
               description = "Cloud Storage and Collaboration";
             };
           }
-
           {
             "Immich" = {
               icon = "immich";
-              href = "https://photo.meulab.top";
+              href = "https://meulab.top";
               description = "Photo and Video Backup";
             };
           }
-
           {
             "OpenWebUI" = {
               icon = "open-webui";
-              href = "https://ai.meulab.top";
+              href = "https://meulab.top";
               description = "AI Chat Interface";
             };
           }
-
-          {
-            "Monitoring (Grafana)" = {
-              icon = "si-grafana";
-              href = "https://monitoring.meulab.top";
-              description = "System Monitoring and Dashboards";
-            };
-          }
-
           {
             "SearXNG" = {
               icon = "si-searxng";
-              href = "https://search.meulab.top";
+              href = "https://meulab.top";
               description = "Privacy-focused Metasearch Engine";
+            };
+          }
+        ];
+      }
+
+      {
+        "Media & Gallery" = [
+          {
+            "Jellyfin" = {
+              icon = "jellyfin";
+              href = "https://meulab.top";
+              description = "Media Server";
+            };
+          }
+          {
+            "Seerr" = {
+              icon = "jellyseerr";
+              href = "https://meulab.top";
+              description = "Media Requests";
+            };
+          }
+          {
+            "Monbooru" = {
+              icon = "mdi-image-multiple";
+              href = "https://meulab.top";
+              description = "Image Booru Gallery";
+            };
+          }
+        ];
+      }
+
+      {
+        "Infra & Utilities" = [
+          {
+            "Monitoring (Grafana)" = {
+              icon = "si-grafana";
+              href = "https://meulab.top";
+              description = "System Monitoring and Dashboards";
+            };
+          }
+          {
+            "qBittorrent" = {
+              icon = "qbittorrent";
+              href = "https://meulab.top";
+              description = "Torrent Client";
+            };
+          }
+          {
+            "Monloader" = {
+              icon = "mdi-cloud-download";
+              href = "https://meulab.top";
+              description = "Media Downloader";
+            };
+          }
+        ];
+      }
+
+      {
+        "Automation (*arr)" = [
+          {
+            "Prowlarr" = {
+              icon = "prowlarr";
+              href = "https://meulab.top";
+              description = "Indexer Manager";
+            };
+          }
+          {
+            "Radarr" = {
+              icon = "radarr";
+              href = "https://meulab.top";
+              description = "Movie Management";
+            };
+          }
+          {
+            "Sonarr" = {
+              icon = "sonarr";
+              href = "https://meulab.top";
+              description = "TV Series Management";
+            };
+          }
+          {
+            "Bazarr" = {
+              icon = "bazarr";
+              href = "https://meulab.top";
+              description = "Subtitle Management";
             };
           }
         ];
@@ -85,6 +186,22 @@ in
           cpu = true;
           memory = true;
           disk = "/";
+        };
+      }
+      {
+        search = {
+          provider = "custom";
+          url = "https://meulab.top";
+          target = "_blank";
+        };
+      }
+      {
+        datetime = {
+          text_size = "xl";
+          format = {
+            timeStyle = "short";
+            dateStyle = "short";
+          };
         };
       }
     ];
