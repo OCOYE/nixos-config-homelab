@@ -66,28 +66,28 @@ in
           {
             "OpenCloud" = {
               icon = "opencloud";
-              href = "https://meulab.top";
+              href = "https://cloud.meulab.top";
               description = "Cloud Storage and Collaboration";
             };
           }
           {
             "Immich" = {
               icon = "immich";
-              href = "https://meulab.top";
+              href = "https://photo.meulab.top";
               description = "Photo and Video Backup";
             };
           }
           {
             "OpenWebUI" = {
               icon = "open-webui";
-              href = "https://meulab.top";
+              href = "https://ai.meulab.top";
               description = "AI Chat Interface";
             };
           }
           {
             "SearXNG" = {
               icon = "si-searxng";
-              href = "https://meulab.top";
+              href = "https://search.meulab.top";
               description = "Privacy-focused Metasearch Engine";
             };
           }
@@ -99,21 +99,21 @@ in
           {
             "Jellyfin" = {
               icon = "jellyfin";
-              href = "https://meulab.top";
+              href = "https://jellyfin.meulab.top";
               description = "Media Server";
             };
           }
           {
             "Seerr" = {
               icon = "jellyseerr";
-              href = "https://meulab.top";
+              href = "https://seerr.meulab.top";
               description = "Media Requests";
             };
           }
           {
             "Monbooru" = {
               icon = "mdi-image-multiple";
-              href = "https://meulab.top";
+              href = "https://booru.meulab.top";
               description = "Image Booru Gallery";
             };
           }
@@ -125,21 +125,21 @@ in
           {
             "Monitoring (Grafana)" = {
               icon = "si-grafana";
-              href = "https://meulab.top";
+              href = "https://monitoring.meulab.top";
               description = "System Monitoring and Dashboards";
             };
           }
           {
             "qBittorrent" = {
               icon = "qbittorrent";
-              href = "https://meulab.top";
+              href = "https://qbittorrent.meulab.top";
               description = "Torrent Client";
             };
           }
           {
             "Monloader" = {
               icon = "mdi-cloud-download";
-              href = "https://meulab.top";
+              href = "https://monloader.meulab.top";
               description = "Media Downloader";
             };
           }
@@ -151,28 +151,28 @@ in
           {
             "Prowlarr" = {
               icon = "prowlarr";
-              href = "https://meulab.top";
+              href = "https://prowlarr.meulab.top";
               description = "Indexer Manager";
             };
           }
           {
             "Radarr" = {
               icon = "radarr";
-              href = "https://meulab.top";
+              href = "https://radarr.meulab.top";
               description = "Movie Management";
             };
           }
           {
             "Sonarr" = {
               icon = "sonarr";
-              href = "https://meulab.top";
+              href = "https://sonarr.meulab.top";
               description = "TV Series Management";
             };
           }
           {
             "Bazarr" = {
               icon = "bazarr";
-              href = "https://meulab.top";
+              href = "https://bazarr.meulab.top";
               description = "Subtitle Management";
             };
           }
@@ -191,7 +191,7 @@ in
       {
         search = {
           provider = "custom";
-          url = "https://meulab.top";
+          url = "https://search.meulab.top";
           target = "_blank";
         };
       }
